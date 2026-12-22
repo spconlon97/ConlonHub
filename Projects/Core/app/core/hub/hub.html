@@ -65,6 +65,8 @@
     ul.positions li { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
     #error { display: none; margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: rgba(255, 122, 107, .12); color: #ffc4bd; }
     #error.show { display: block; }
+    #health { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 18px; }
+    #health ul { margin: 0; padding-left: 18px; color: #ffd9a0; }
     footer { color: var(--muted); font-size: 13px; margin-top: 22px; }
     @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .5s ease; } }
   </style>
@@ -78,6 +80,12 @@
     </header>
     <p id="lead">Checking every part of the hub…</p>
     <div id="error" role="alert"></div>
+    <div id="health" aria-live="polite">
+      <span id="health-pill" class="pill idle">Checking health</span>
+      <span class="pill idle" id="model-pill">Model server</span>
+      <span class="pill idle" id="disk-pill">Disk</span>
+      <ul id="issues"></ul>
+    </div>
 
     <div class="top">
       <section aria-labelledby="map-title">
@@ -277,11 +285,40 @@
       $('backup-text').textContent = backupText[1];
     }
 
+    function renderHealth(h) {
+      if (!h) return;
+      const pill = $('health-pill');
+      pill.className = 'pill ' + (h.status === 'ok' ? 'ok' : 'warn');
+      pill.textContent = h.status === 'ok' ? 'All checks passing' : 'Needs attention';
+      const ms = h.model_server;
+      const modelText = {
+        ok: ['ok', 'Ollama answering'],
+        'model-missing': ['bad', 'Model not installed'],
+        unreachable: ['bad', 'Ollama not answering'],
+        'not-used': ['idle', 'Cloud model in use'],
+        'not-checked': ['idle', 'Model server not checked'],
+      }[ms.status] || ['idle', 'Model server unknown'];
+      $('model-pill').className = 'pill ' + modelText[0];
+      $('model-pill').textContent = modelText[1];
+      const d = h.disk;
+      $('disk-pill').className = 'pill ' + (d.status === 'ok' ? 'ok' : d.status === 'low' ? 'bad' : 'idle');
+      $('disk-pill').textContent = d.status === 'unknown' ? 'Disk unknown' : d.free_gb + ' GB free of ' + d.total_gb + ' GB';
+      const list = $('issues');
+      list.replaceChildren();
+      for (const issue of h.issues) {
+        const li = document.createElement('li');
+        li.textContent = issue;
+        list.append(li);
+      }
+    }
+
     async function refresh() {
       try {
         const response = await fetch('/hub/api/summary', { headers: { Accept: 'application/json' }, cache: 'no-store' });
         if (!response.ok) throw new Error('The hub answered ' + response.status + '.');
-        render(await response.json());
+        const data = await response.json();
+        render(data);
+        renderHealth(data.health);
       } catch (error) {
         const box = $('error');
         box.textContent = 'Could not reach Conlon Hub. Is MARVIS running? (' + error.message + ')';

@@ -110,6 +110,10 @@ All database paths are relative to the repository root (`Databases/`), not
 - **Access:** loopback clients only, and any request with a `Tailscale-*`
   header gets 403, so it is not reachable from the phone. GET only. No bearer
   credential: any local program can read these status values. [code][test]
+- **Health (Phase 4C, `health.py`):** Ollama answers and has the configured
+  model (probes `/api/tags` on a loopback endpoint only, 2 s timeout), free
+  space on the data drive (warns under 5 GB), backup age (warns over 36 h).
+  Problems appear as plain sentences at the top of the page. [code][test]
 
 ## Backups (`app/core/backup.py`) — Phase 4B
 
