@@ -1,4 +1,5 @@
 import asyncio
+from collections import namedtuple
 import json
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -10,6 +11,7 @@ from app.core.approvals.dependency import get_approval_repository
 from app.core.approvals.models import ApprovalRequest  # noqa: F401  (import check)
 from app.core.approvals.repository import SqliteApprovalRepository
 from app.core.hub import router as hub_router
+from app.core.hub.health import HealthChecker
 from app.main import app
 from app.modules import loader
 from app.modules.tradingbot.models import OrderSide
@@ -55,6 +57,13 @@ def call(path, **kwargs):
     return asyncio.run(_call(path, **kwargs))
 
 
+_Usage = namedtuple("_Usage", "total used free")
+
+
+def _no_network(*_args, **_kwargs):
+    raise AssertionError("hub tests must not touch the network")
+
+
 class FakeAssistant:
     name = "AI Assistant"
     version = "0.2.0"
@@ -93,6 +102,10 @@ class HubTestCase(unittest.TestCase):
         self._overrides = dict(app.dependency_overrides)
         app.dependency_overrides[get_approval_repository] = lambda: self.approvals
         app.dependency_overrides[hub_router.get_backup_root] = lambda: self.backup_root
+        app.dependency_overrides[hub_router.get_health_checker] = lambda: HealthChecker(
+            opener=_no_network,
+            disk_usage=lambda _path: _Usage(total=500 * 1024**3, used=0, free=200 * 1024**3),
+        )
 
     def tearDown(self):
         app.dependency_overrides.clear()
@@ -222,6 +235,13 @@ class HubSummaryTests(HubTestCase):
         self.backup_root.mkdir()
         (self.backup_root / "last_backup.json").write_text("{not json", "utf-8")
         self.assertEqual(self.summary()["backup"], {"status": "unknown"})
+
+    def test_health_is_included(self):
+        health = self.summary()["health"]
+        self.assertEqual(health["model_server"], {"status": "not-used"})
+        self.assertEqual(health["disk"]["status"], "ok")
+        self.assertEqual(health["status"], "attention")
+        self.assertIn("No backup has been taken yet.", health["issues"])
 
     def test_summary_has_a_timestamp(self):
         self.assertIn("generated_at", self.summary())

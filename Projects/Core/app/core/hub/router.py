@@ -18,7 +18,8 @@ from fastapi.responses import HTMLResponse, JSONResponse
 
 from app.core.approvals.dependency import get_approval_repository
 from app.core.approvals.repository import SqliteApprovalRepository
-from app.core.backup import STATUS_FILE, default_backup_root
+from app.core.backup import STATUS_FILE, default_backup_root, default_databases_dir
+from app.core.hub.health import HealthChecker, summarize
 from app.core.registry import get_modules
 from app.modules.loader import get_module_instance
 
@@ -43,6 +44,10 @@ def require_this_pc(request: Request) -> None:
 
 def get_backup_root() -> Path:
     return default_backup_root()
+
+
+def get_health_checker() -> HealthChecker:
+    return HealthChecker()
 
 
 router = APIRouter(
@@ -126,11 +131,19 @@ def _backup(backup_root: Path):
 def get_hub_summary(
     approvals: SqliteApprovalRepository = Depends(get_approval_repository),
     backup_root: Path = Depends(get_backup_root),
+    checker: HealthChecker = Depends(get_health_checker),
 ):
     modules = [
         {"name": entry["name"], "status": entry["status"], "version": entry["version"]}
         for entry in get_modules()["modules"].values()
     ]
+    backup = _backup(backup_root)
+    assistant = get_module_instance("AI Assistant")
+    health = summarize(
+        checker.model_server(getattr(assistant, "provider", None)),
+        checker.disk(default_databases_dir()),
+        checker.backup_age(backup),
+    )
     return JSONResponse(
         {
             "generated_at": datetime.now().astimezone().isoformat(),
@@ -138,7 +151,8 @@ def get_hub_summary(
             "modules": modules,
             "paper": _paper(),
             "approvals": {"pending": approvals.count_pending()},
-            "backup": _backup(backup_root),
+            "backup": backup,
+            "health": health,
         },
         headers=_NO_STORE,
     )
