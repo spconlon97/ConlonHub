@@ -8,6 +8,7 @@ from app.modules.ai.router import router as ai_router
 from app.modules.ai.phone import router as phone_router
 from app.core.auth.router import router as auth_router
 from app.core.approvals.router import router as approvals_router
+from app.core.hub.router import router as hub_router
 
 
 
@@ -21,6 +22,7 @@ app.include_router(ai_router)
 app.include_router(phone_router)
 app.include_router(auth_router)
 app.include_router(approvals_router)
+app.include_router(hub_router)
 
 
 

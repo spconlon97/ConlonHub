@@ -255,6 +255,49 @@ python -m unittest discover -s tests -v
 The suite covers TradingBot safety behaviour, the Core module registry and loader, the AI Assistant router, and ASGI-level smoke tests exercising the assembled application end to end.
 The local paper-order database is created at `Databases/paper_orders.db` from the repository root. It is generated automatically, survives application restarts, and is excluded from Git.
 
+## Hub home page
+
+With MARVIS running, open `http://127.0.0.1:8000/hub` on the PC. It shows the
+module map, MARVIS status, the paper account and recent paper orders, how many
+actions are waiting for approval, and the last backup. It is read-only,
+refreshes every 15 seconds, and refuses requests from the phone proxy.
+
+## Backups
+
+From `Projects\Core`:
+
+```powershell
+.\scripts\backup.ps1                  # back up now
+.\scripts\backup.ps1 -Verify          # restore-test the newest backup
+.\scripts\backup.ps1 -CopyTo E:\      # copy the newest verified backup to a drive
+.\scripts\setup_backup_task.ps1       # daily at 03:00 (-Remove to undo)
+```
+
+Backups go to `%LOCALAPPDATA%\ConlonHub\backups\YYYYMMDD-HHMMSS\`, outside
+the repository. Each holds a consistent copy of every database in
+`Databases/` (SQLite online backup, safe while MARVIS runs), integrity-checked,
+with a `manifest.json` of SHA-256 digests, row counts and schema versions. The
+newest 30 are kept; folders the tool did not create are never touched.
+`last_backup.json` records the latest result. `-Verify` copies a backup into a
+temporary folder and checks it against the manifest without touching live data.
+
+Backups contain conversations and the audit log; keep any drive used with
+`-CopyTo` private. The DPAPI key files in `%LOCALAPPDATA%\ConlonHub` are not
+backed up because they only decrypt for this Windows account; after a disk
+loss, re-run `store_openai_key.ps1` and `setup_marvis_access.ps1`.
+
+To restore, stop MARVIS, then:
+
+```powershell
+Stop-ScheduledTask -TaskName "ConlonHub MARVIS"
+.\scripts\backup.ps1 -Restore "$env:LOCALAPPDATA\ConlonHub\backups\<folder>"
+Start-ScheduledTask -TaskName "ConlonHub MARVIS"
+```
+
+Restore verifies the backup, refuses while MARVIS answers on port 8000, saves
+a `pre-restore-…` safety copy of the current databases, and asks you to type
+`RESTORE`. Databases not in the backup are left in place.
+
 ## Approval gates
 
 MARVIS can only *propose* an ACTION; nothing runs until you approve it. A
