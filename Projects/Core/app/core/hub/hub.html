@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#07111f">
+  <title>Conlon Hub</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #07111f; --panel: #0d1c2f; --line: rgba(151, 202, 232, .16);
+      --ink: #edf6ff; --muted: #9db4c8; --cyan: #4ad3ff; --ok: #5ee0a0;
+      --warn: #f0c870; --bad: #ff7a6b; --idle: #5a6f84;
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; min-width: 0; }
+    body {
+      margin: 0; color: var(--ink); line-height: 1.5; overflow-x: clip;
+      background:
+        radial-gradient(circle at 80% -10%, rgba(26, 199, 255, .16), transparent 40rem),
+        linear-gradient(180deg, #07111f 0%, #0a1728 100%) fixed;
+      min-height: 100vh;
+    }
+    .wrap { max-width: 1180px; margin: 0 auto; padding: 0 max(16px, 4vw) 48px; }
+    header { display: flex; align-items: center; gap: 14px; padding: 22px 0 8px; flex-wrap: wrap; }
+    .mark {
+      width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px;
+      border: 1px solid rgba(74, 211, 255, .55); color: #6be0ff; font-weight: 800;
+      box-shadow: 0 0 1.5rem rgba(24, 196, 255, .14);
+    }
+    h1 { margin: 0; font-size: clamp(30px, 4vw, 44px); line-height: 1.05; letter-spacing: -.01em; }
+    #updated { margin-left: auto; color: var(--muted); font-size: 14px; }
+    #lead { color: var(--muted); margin: 4px 0 18px; font-size: 17px; max-width: 62ch; }
+    #lead strong { color: var(--ink); font-weight: 600; }
+    .top { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 18px; }
+    @media (max-width: 860px) { .top { grid-template-columns: minmax(0, 1fr); } }
+    section {
+      background: rgba(13, 28, 47, .78); border: 1px solid var(--line); border-radius: 18px;
+      padding: 18px 20px;
+    }
+    h2 { margin: 0 0 12px; font-size: 17px; font-weight: 650; }
+    #map { width: 100%; height: auto; display: block; }
+    .stack { display: grid; gap: 18px; align-content: start; }
+    .big { font-size: clamp(34px, 5vw, 48px); font-weight: 750; line-height: 1.05; letter-spacing: -.02em; }
+    .sub { color: var(--muted); font-size: 15px; }
+    .bar { height: 10px; border-radius: 99px; background: rgba(255, 255, 255, .08); overflow: hidden; margin: 12px 0 6px; }
+    .bar i { display: block; height: 100%; background: var(--cyan); border-radius: 99px; }
+    .row { display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+    .pill {
+      display: inline-flex; align-items: center; gap: 7px; padding: 3px 11px; border-radius: 99px;
+      font-size: 14px; background: rgba(255, 255, 255, .07);
+    }
+    .pill::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: currentColor; }
+    .ok { color: var(--ok); } .warn { color: var(--warn); } .bad { color: var(--bad); } .idle { color: var(--idle); }
+    .lower { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); gap: 18px; margin-top: 18px; }
+    @media (max-width: 860px) { .lower { grid-template-columns: minmax(0, 1fr); } }
+    .scroll { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 15px; }
+    th { text-align: left; color: var(--muted); font-weight: 500; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+    td { padding: 8px; border-bottom: 1px solid rgba(151, 202, 232, .08); white-space: nowrap; }
+    td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+    .side-buy { color: var(--ok); } .side-sell { color: var(--warn); }
+    .empty { color: var(--muted); padding: 10px 0; }
+    ul.positions { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 4px; }
+    ul.positions li { display: flex; justify-content: space-between; font-variant-numeric: tabular-nums; }
+    #error { display: none; margin: 0 0 16px; padding: 12px 16px; border-radius: 14px; background: rgba(255, 122, 107, .12); color: #ffc4bd; }
+    #error.show { display: block; }
+    footer { color: var(--muted); font-size: 13px; margin-top: 22px; }
+    @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .5s ease; } }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="mark">CH</div>
+      <h1>Conlon Hub</h1>
+      <span id="updated">Loading…</span>
+    </header>
+    <p id="lead">Checking every part of the hub…</p>
+    <div id="error" role="alert"></div>
+
+    <div class="top">
+      <section aria-labelledby="map-title">
+        <h2 id="map-title">Modules</h2>
+        <svg id="map" viewBox="0 0 560 360" role="img" aria-label="Hub modules and their status"></svg>
+      </section>
+
+      <div class="stack">
+        <section aria-labelledby="paper-title">
+          <h2 id="paper-title">Paper account</h2>
+          <div class="big" id="cash">—</div>
+          <div class="bar" aria-hidden="true"><i id="cash-bar" style="width:0%"></i></div>
+          <div class="sub" id="cash-sub">Simulated money only. No real trading.</div>
+          <ul class="positions" id="positions"></ul>
+        </section>
+
+        <section aria-labelledby="approvals-title">
+          <h2 id="approvals-title">Waiting for your approval</h2>
+          <div class="row"><span class="big" id="pending">—</span><span class="sub" id="pending-sub"></span></div>
+        </section>
+      </div>
+    </div>
+
+    <div class="lower">
+      <section aria-labelledby="orders-title">
+        <h2 id="orders-title">Recent paper orders</h2>
+        <div class="scroll">
+          <table>
+            <thead><tr><th>Symbol</th><th>Side</th><th class="num">Quantity</th><th class="num">Price</th><th class="num">Total</th></tr></thead>
+            <tbody id="orders"></tbody>
+          </table>
+        </div>
+        <div class="sub" id="orders-sub"></div>
+      </section>
+
+      <section aria-labelledby="backup-title">
+        <h2 id="backup-title">Backups</h2>
+        <div class="row"><span id="backup-pill" class="pill idle">Checking</span></div>
+        <p class="sub" id="backup-text"></p>
+      </section>
+    </div>
+
+    <footer>Read-only view, available on this PC only. Refreshes every 15 seconds. Approve or reject actions on the phone.</footer>
+  </div>
+
+  <script>
+  {
+    const $ = (id) => document.getElementById(id);
+    const NS = 'http://www.w3.org/2000/svg';
+
+    const tone = (status) => {
+      if (!status) return 'idle';
+      if (status === 'online' || status.endsWith('-ready') || status === 'success') return 'ok';
+      if (status === 'planned' || status === 'none') return 'idle';
+      if (status === 'configuration-required' || status === 'unknown') return 'warn';
+      return 'bad';
+    };
+    const colour = { ok: '#5ee0a0', warn: '#f0c870', bad: '#ff7a6b', idle: '#5a6f84' };
+    const label = (status) => (status || 'unknown').replace(/-/g, ' ');
+
+    function money(value) {
+      const n = Number(value);
+      return Number.isFinite(n)
+        ? n.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+        : String(value);
+    }
+
+    function when(iso) {
+      if (!iso) return 'unknown time';
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return String(iso);
+      return d.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+    }
+
+    function svg(tag, attrs, text) {
+      const el = document.createElementNS(NS, tag);
+      for (const [k, v] of Object.entries(attrs)) el.setAttribute(k, v);
+      if (text !== undefined) el.textContent = text;
+      return el;
+    }
+
+    function drawMap(data) {
+      const map = $('map');
+      map.replaceChildren();
+      const nodes = data.modules
+        .filter((m) => m.name !== 'Core')
+        .map((m) => ({ name: m.name === 'AI Assistant' ? 'MARVIS' : m.name, status: m.status, detail: m.name === 'AI Assistant' ? (data.marvis.model || '') : 'v' + m.version }));
+      nodes.push({ name: 'Backups', status: data.backup.status, detail: data.backup.status === 'success' ? 'last ' + when(data.backup.at) : label(data.backup.status) });
+      nodes.push({ name: 'Approvals', status: 'online', detail: data.approvals.pending + ' waiting' });
+
+      const cx = 280, cy = 180, rx = 200, ry = 125;
+      const points = nodes.map((n, i) => {
+        const a = -Math.PI / 2 + (i * 2 * Math.PI) / nodes.length;
+        return { ...n, x: cx + rx * Math.cos(a), y: cy + ry * Math.sin(a) };
+      });
+
+      for (const p of points) {
+        const t = tone(p.status);
+        map.append(svg('line', {
+          x1: cx, y1: cy, x2: p.x, y2: p.y, stroke: colour[t], 'stroke-width': t === 'idle' ? 1.5 : 2.5,
+          'stroke-dasharray': t === 'idle' ? '5 6' : 'none', opacity: t === 'idle' ? .7 : .55,
+        }));
+      }
+
+      map.append(svg('circle', { cx, cy, r: 46, fill: '#0e2a44', stroke: '#4ad3ff', 'stroke-width': 2 }));
+      map.append(svg('text', { x: cx, y: cy - 2, 'text-anchor': 'middle', fill: '#edf6ff', 'font-size': 17, 'font-weight': 700 }, 'Core'));
+      map.append(svg('text', { x: cx, y: cy + 18, 'text-anchor': 'middle', fill: '#9db4c8', 'font-size': 13 }, 'online'));
+
+      for (const p of points) {
+        const t = tone(p.status);
+        const w = 132, h = 52;
+        const g = svg('g', {});
+        g.append(svg('rect', {
+          x: p.x - w / 2, y: p.y - h / 2, width: w, height: h, rx: 14,
+          fill: t === 'idle' ? '#0b1626' : '#0f2236', stroke: colour[t], 'stroke-width': t === 'idle' ? 1 : 1.6,
+          'stroke-dasharray': t === 'idle' ? '4 4' : 'none',
+        }));
+        g.append(svg('circle', { cx: p.x - w / 2 + 16, cy: p.y - 8, r: 5, fill: colour[t] }));
+        g.append(svg('text', { x: p.x - w / 2 + 28, y: p.y - 3, fill: '#edf6ff', 'font-size': 14, 'font-weight': 650 }, p.name));
+        const detail = String(p.detail || label(p.status));
+        g.append(svg('text', { x: p.x - w / 2 + 16, y: p.y + 16, fill: '#9db4c8', 'font-size': 11.5 }, detail.length > 20 ? detail.slice(0, 19) + '…' : detail));
+        const title = svg('title', {}, p.name + ': ' + label(p.status));
+        g.append(title);
+        map.append(g);
+      }
+    }
+
+    function render(data) {
+      $('error').classList.remove('show');
+      $('updated').textContent = 'Updated ' + new Date().toLocaleTimeString(undefined, { timeStyle: 'short' });
+
+      const m = data.marvis;
+      const pending = data.approvals.pending;
+      const leadParts = [];
+      leadParts.push(m.status === 'online' ? 'MARVIS is online with ' + (m.model || 'its model') + '.' : 'MARVIS is ' + label(m.status) + '.');
+      leadParts.push(pending ? pending + ' action' + (pending === 1 ? ' is' : 's are') + ' waiting for approval.' : 'Nothing is waiting for approval.');
+      if (data.backup.status === 'success') leadParts.push('Last backup ' + when(data.backup.at) + '.');
+      else if (data.backup.status === 'none') leadParts.push('No backup has been taken yet.');
+      else leadParts.push('The last backup ' + (data.backup.status === 'failed' ? 'failed.' : 'status is unknown.'));
+      $('lead').textContent = leadParts.join(' ');
+
+      drawMap(data);
+
+      const p = data.paper;
+      if (p) {
+        $('cash').textContent = money(p.cash_balance);
+        const pct = Math.max(0, Math.min(100, (Number(p.cash_balance) / Number(p.starting_cash)) * 100));
+        $('cash-bar').style.width = (Number.isFinite(pct) ? pct : 0) + '%';
+        $('cash-sub').textContent = 'Cash left of ' + money(p.starting_cash) + ' starting balance. Simulated money only.';
+        const list = $('positions');
+        list.replaceChildren();
+        const entries = Object.entries(p.positions);
+        for (const [symbol, qty] of entries) {
+          const li = document.createElement('li');
+          const a = document.createElement('span'); a.textContent = symbol;
+          const b = document.createElement('span'); b.textContent = qty;
+          li.append(a, b);
+          list.append(li);
+        }
+        if (!entries.length) {
+          const li = document.createElement('li'); li.className = 'sub'; li.textContent = 'No open positions.';
+          list.append(li);
+        }
+
+        const body = $('orders');
+        body.replaceChildren();
+        for (const o of p.recent_orders) {
+          const tr = document.createElement('tr');
+          const cells = [o.symbol, o.side, o.quantity, money(o.price), money(o.total)];
+          cells.forEach((value, i) => {
+            const td = document.createElement('td');
+            td.textContent = value;
+            if (i === 1) td.className = 'side-' + (o.side === 'buy' ? 'buy' : 'sell');
+            if (i >= 2) td.classList.add('num');
+            tr.append(td);
+          });
+          body.append(tr);
+        }
+        $('orders-sub').textContent = p.order_count
+          ? (p.order_count > p.recent_orders.length ? 'Showing the latest ' + p.recent_orders.length + ' of ' + p.order_count + ' orders.' : p.order_count + ' order' + (p.order_count === 1 ? '' : 's') + ' in total.')
+          : 'No paper orders yet.';
+      }
+
+      $('pending').textContent = String(pending);
+      $('pending-sub').textContent = pending ? 'Open MARVIS on your phone to approve or reject.' : 'All clear.';
+
+      const b = data.backup;
+      const pill = $('backup-pill');
+      pill.className = 'pill ' + tone(b.status);
+      const backupText = {
+        success: ['Backed up', 'Last backup ' + when(b.at) + (b.databases ? ', ' + b.databases + ' databases, verified.' : '.')],
+        failed: ['Last backup failed', 'Attempted ' + when(b.at) + '. ' + (b.error || '')],
+        none: ['No backups yet', 'Run scripts\\backup.ps1, or set up the daily task with scripts\\setup_backup_task.ps1.'],
+        unknown: ['Status unknown', 'The backup status file could not be read.'],
+      }[b.status] || ['Status unknown', ''];
+      pill.textContent = backupText[0];
+      $('backup-text').textContent = backupText[1];
+    }
+
+    async function refresh() {
+      try {
+        const response = await fetch('/hub/api/summary', { headers: { Accept: 'application/json' }, cache: 'no-store' });
+        if (!response.ok) throw new Error('The hub answered ' + response.status + '.');
+        render(await response.json());
+      } catch (error) {
+        const box = $('error');
+        box.textContent = 'Could not reach Conlon Hub. Is MARVIS running? (' + error.message + ')';
+        box.classList.add('show');
+        $('updated').textContent = 'Offline';
+      }
+    }
+
+    refresh();
+    setInterval(refresh, 15000);
+  }
+  </script>
+</body>
+</html>

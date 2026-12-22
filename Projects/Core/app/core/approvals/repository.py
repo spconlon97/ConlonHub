@@ -187,6 +187,16 @@ class SqliteApprovalRepository:
 
         return tuple(_from_row(row) for row in rows)
 
+    def count_pending(self) -> int:
+        """Pending requests across all principals (a count only, no contents)."""
+        with closing(self._connect()) as connection:
+            with connection:
+                self._expire_stale(connection, self._now())
+                row = connection.execute(
+                    "SELECT COUNT(*) FROM approval_requests WHERE status = 'pending'"
+                ).fetchone()
+        return row[0]
+
     def decide(
         self, request_id: str, principal_id: str, *, approve: bool
     ) -> ApprovalRequest:

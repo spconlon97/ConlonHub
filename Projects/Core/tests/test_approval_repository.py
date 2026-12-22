@@ -342,7 +342,7 @@ class SqliteApprovalRepositoryTests(unittest.TestCase):
 
         self.assertEqual(
             public,
-            {"create", "decide", "get", "list_pending", "mark_executed", "mark_failed"},
+            {"count_pending", "create", "decide", "get", "list_pending", "mark_executed", "mark_failed"},
         )
 
 

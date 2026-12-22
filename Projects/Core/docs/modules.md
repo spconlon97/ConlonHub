@@ -99,6 +99,45 @@ All database paths are relative to the repository root (`Databases/`), not
 - **Data owned:** `Databases/core_approvals.db` (migration component
   `approvals`, version 2), created on first use. [code]
 
+## Hub home page (`app/core/hub/`) — first slice of Phase 4C/5
+
+- **Purpose:** `GET /hub` shows a read-only status page on this PC: module
+  map, MARVIS model, paper cash/positions/recent orders, count of pending
+  approvals, last backup. Refreshes every 15 s. [code][test]
+- **Data:** `GET /hub/api/summary` (JSON). Approvals are a count only
+  (`SqliteApprovalRepository.count_pending()`); no conversations, approval
+  contents, credentials or file paths. [code][test]
+- **Access:** loopback clients only, and any request with a `Tailscale-*`
+  header gets 403, so it is not reachable from the phone. GET only. No bearer
+  credential: any local program can read these status values. [code][test]
+
+## Backups (`app/core/backup.py`) — Phase 4B
+
+- **Purpose:** daily, verified, local backups of every `Databases/*.db` with a
+  tested restore. [code][test]
+- **Method:** SQLite online backup API from a read-only source connection
+  (consistent while MARVIS runs), `PRAGMA integrity_check` on each copy,
+  `manifest.json` with SHA-256, size, per-table row counts and schema versions.
+  Written to a `.partial-*` folder and renamed only on success. [code][test]
+- **Location:** `%LOCALAPPDATA%\ConlonHub\backups\YYYYMMDD-HHMMSS\`;
+  `last_backup.json` holds the latest result (for the Phase 4C health page).
+  Keeps the newest 30; prunes only folders matching its name pattern with a
+  valid manifest. `pre-restore-*` safety copies are never pruned. [code][test]
+- **Verify:** copies into a temp folder and checks digests, integrity, row
+  counts and schema versions against the manifest. [code][test]
+- **Restore:** refuses while port 8000 answers, refuses a backup that fails
+  verification or a target with a leftover `-journal`/`-wal`, takes a safety
+  copy first, requires `--confirm RESTORE`; leaves databases not in the backup.
+  [code][test]
+- **Off-machine:** `--copy-to DIR` copies the newest verified backup to
+  `DIR\ConlonHubBackups\` and re-verifies the copy. No cloud destination.
+  [code][test]
+- **Scripts:** `scripts\backup.ps1` (`-Verify`, `-CopyTo`, `-Restore`),
+  `scripts\setup_backup_task.ps1` (daily `ConlonHub Backup` task, `-Remove`).
+  [code]
+- **Not backed up:** DPAPI key files in `%LOCALAPPDATA%\ConlonHub` (only
+  decryptable by this Windows account). [code]
+
 ## MARVIS AI Assistant (`app/modules/ai/`)
 
 - **Purpose:** authenticated chat assistant with stored conversations.
