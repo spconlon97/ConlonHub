@@ -115,6 +115,22 @@ All database paths are relative to the repository root (`Databases/`), not
   space on the data drive (warns under 5 GB), backup age (warns over 36 h).
   Problems appear as plain sentences at the top of the page. [code][test]
 
+## Long-term memory (`app/core/memory/`) — Phase 6, first module
+
+- **Purpose:** decisions, facts, preferences and notes MARVIS can read.
+  [code][test]
+- **Storage:** `Databases/core_memory.db` (migration component `memory`),
+  created on first use. Kinds `decision`/`fact`/`preference`/`note`; title
+  ≤120, body ≤4000, ≤10 tags (letters, digits, hyphens). Notes are archived,
+  never deleted; no delete method exists. [code][test]
+- **MARVIS:** READ `memory.recent`, `memory.search` (all terms must match
+  title, body or tags; wildcards literal; ≤50 results). ACTION
+  `memory.add_note` goes through the approval gate like paper orders; saved
+  with source `marvis`. Note text is data, never instructions. [code][test]
+- **Owner tools:** `scripts\memory.ps1` (list, `-Add`, `-Search`, `-Archive`)
+  over `python -m app.core.memory.cli`. Hub page shows the count and the five
+  newest titles (no bodies). [code][test]
+
 ## Backups (`app/core/backup.py`) — Phase 4B
 
 - **Purpose:** daily, verified, local backups of every `Databases/*.db` with a

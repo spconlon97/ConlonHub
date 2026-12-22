@@ -67,6 +67,10 @@
     #error.show { display: block; }
     #health { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 0 0 18px; }
     #health ul { margin: 0; padding-left: 18px; color: #ffd9a0; }
+    ul.notes { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 8px; }
+    ul.notes li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
+    ul.notes .kind { color: var(--cyan); font-size: 13px; }
+    .wide { margin-top: 18px; }
     footer { color: var(--muted); font-size: 13px; margin-top: 22px; }
     @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .5s ease; } }
   </style>
@@ -127,6 +131,12 @@
         <p class="sub" id="backup-text"></p>
       </section>
     </div>
+
+    <section class="wide" aria-labelledby="memory-title">
+      <h2 id="memory-title">Long-term memory</h2>
+      <div class="row"><span class="big" id="memory-count">—</span><span class="sub" id="memory-sub"></span></div>
+      <ul class="notes" id="memory-notes"></ul>
+    </section>
 
     <footer>Read-only view, available on this PC only. Refreshes every 15 seconds. Approve or reject actions on the phone.</footer>
   </div>
@@ -312,6 +322,23 @@
       }
     }
 
+    function renderMemory(mem) {
+      if (!mem) return;
+      $('memory-count').textContent = String(mem.count);
+      $('memory-sub').textContent = mem.count
+        ? 'notes MARVIS can read. Add more with scripts\\memory.ps1, or ask MARVIS (needs your approval).'
+        : 'No notes yet. Add one with scripts\\memory.ps1 -Add, or ask MARVIS to remember something (you approve it on the phone).';
+      const list = $('memory-notes');
+      list.replaceChildren();
+      for (const n of mem.recent) {
+        const li = document.createElement('li');
+        const k = document.createElement('span'); k.className = 'kind'; k.textContent = n.kind + ' · ' + when(n.created_at);
+        const t = document.createElement('span'); t.textContent = n.title;
+        li.append(k, t);
+        list.append(li);
+      }
+    }
+
     async function refresh() {
       try {
         const response = await fetch('/hub/api/summary', { headers: { Accept: 'application/json' }, cache: 'no-store' });
@@ -319,6 +346,7 @@
         const data = await response.json();
         render(data);
         renderHealth(data.health);
+        renderMemory(data.memory);
       } catch (error) {
         const box = $('error');
         box.textContent = 'Could not reach Conlon Hub. Is MARVIS running? (' + error.message + ')';

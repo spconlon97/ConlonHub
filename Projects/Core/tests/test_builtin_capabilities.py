@@ -1,4 +1,4 @@
-﻿import unittest
+import unittest
 from decimal import Decimal
 from unittest.mock import Mock, patch
 
@@ -17,6 +17,9 @@ class BuiltinCapabilityTests(unittest.TestCase):
             "trading.paper_account",
             "trading.paper_orders",
             "trading.place_paper_order",
+            "memory.recent",
+            "memory.search",
+            "memory.add_note",
         }
 
         self.assertEqual(
@@ -24,11 +27,12 @@ class BuiltinCapabilityTests(unittest.TestCase):
             expected,
         )
 
-        # The only ACTION is the paper order; everything else stays READ.
+        # Only these change anything; everything else stays READ.
+        actions = {"trading.place_paper_order", "memory.add_note"}
         for capability in registry.list():
             expected_access = (
                 CapabilityAccess.ACTION
-                if capability.name == "trading.place_paper_order"
+                if capability.name in actions
                 else CapabilityAccess.READ
             )
             self.assertEqual(capability.access, expected_access, capability.name)

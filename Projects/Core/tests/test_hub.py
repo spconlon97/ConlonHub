@@ -12,6 +12,7 @@ from app.core.approvals.models import ApprovalRequest  # noqa: F401  (import che
 from app.core.approvals.repository import SqliteApprovalRepository
 from app.core.hub import router as hub_router
 from app.core.hub.health import HealthChecker
+from app.core.memory.repository import SqliteMemoryRepository
 from app.main import app
 from app.modules import loader
 from app.modules.tradingbot.models import OrderSide
@@ -90,6 +91,7 @@ class HubTestCase(unittest.TestCase):
         root = Path(self._tmp.name)
         self.backup_root = root / "backups"
         self.approvals = SqliteApprovalRepository(root / "approvals.db")
+        self.memory = SqliteMemoryRepository(root / "memory.db")
 
         self._loaded = dict(loader.loaded_modules)
         self._instances = dict(loader.module_instances)
@@ -102,6 +104,7 @@ class HubTestCase(unittest.TestCase):
         self._overrides = dict(app.dependency_overrides)
         app.dependency_overrides[get_approval_repository] = lambda: self.approvals
         app.dependency_overrides[hub_router.get_backup_root] = lambda: self.backup_root
+        app.dependency_overrides[hub_router.get_hub_memory_repository] = lambda: self.memory
         app.dependency_overrides[hub_router.get_health_checker] = lambda: HealthChecker(
             opener=_no_network,
             disk_usage=lambda _path: _Usage(total=500 * 1024**3, used=0, free=200 * 1024**3),
@@ -242,6 +245,14 @@ class HubSummaryTests(HubTestCase):
         self.assertEqual(health["disk"]["status"], "ok")
         self.assertEqual(health["status"], "attention")
         self.assertIn("No backup has been taken yet.", health["issues"])
+
+    def test_memory_shows_count_and_titles_only(self):
+        self.assertEqual(self.summary()["memory"], {"count": 0, "recent": []})
+        self.memory.add("decision", "Paper only", "private body text")
+        data = self.summary()
+        self.assertEqual(data["memory"]["count"], 1)
+        self.assertEqual(data["memory"]["recent"][0]["title"], "Paper only")
+        self.assertNotIn("private body text", json.dumps(data))
 
     def test_summary_has_a_timestamp(self):
         self.assertIn("generated_at", self.summary())
