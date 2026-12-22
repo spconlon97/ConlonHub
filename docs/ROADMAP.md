@@ -38,19 +38,21 @@ private Tailscale network.
 | Approval gates | Phases 3A–3D merged (PRs #6, #7, #8). MARVIS proposes; the owner approves on the phone card; the action runs at most once; outcome and audit recorded. False "order placed/approved" claims are replaced with a fixed message |
 | First ACTION | `trading.place_paper_order`. **Live-tested on the phone 2026-11-15:** proposal created a pending request, Approve placed exactly one paper order (BTC-GBP 0.01 at 50000, cash 9500.00), audited |
 | TradingBot | Paper-only orders, cash/positions, portfolio and P&L with caller-supplied prices; all routes authenticated |
-| Tests | 438 `unittest` tests; real databases untouched by the suite |
+| Phone pairing | Phase 4A (PR #9): `/phone/api/*` needs the identity header **and** a paired-device cookie; S24 paired 2026-11-15 |
+| Backups | Phase 4B (PR #10): daily 03:00 verified local backups of every database, tested restore, `-CopyTo` USB. First backup 2026-12-22 |
+| Hub page | `http://127.0.0.1:8000/hub` on the PC (PRs #10, #11): module map, MARVIS, paper account, approvals waiting, backups, health checks (Ollama, disk, backup age), memory. Read-only, PC only |
+| Long-term memory | First Phase 6 module (PR #12): notes MARVIS reads (`memory.recent`, `memory.search`); new notes only via approval (`memory.add_note`) |
+| Tests | 537 `unittest` tests; real databases untouched by the suite |
 
-## Phase 4: Harden the foundation (before any non-paper action)
+## Phase 4: Harden the foundation — done 2026-12-22
 
-- **Phone identity:** phone routes trust the `Tailscale-User-Login` header, so
-  any local process calling `127.0.0.1:8000` could impersonate the phone user.
-  Verify requests genuinely come through Tailscale Serve.
-- **Remaining phone checks:** the chat "yes" pointer while a request is
-  pending, and the over-cap refusal (both covered by automated tests; the
-  approve path was live-tested 2026-11-15).
-- **Backups:** scheduled copy of `Databases/` with a tested restore.
-- **Health page:** one authenticated status view (service up, model loaded,
-  last backup, pending approvals).
+- ~~Phone identity~~ → 4A device pairing (PR #9).
+- ~~Backups~~ → 4B (PR #10), daily task registered, first backup verified.
+- ~~Health page~~ → 4C on the hub page (PR #11). The hub is local-only, not
+  authenticated: any program on the PC can read its status numbers.
+- Still open (optional): live phone checks of the chat "yes" pointer and the
+  over-cap refusal (covered by tests); `-CopyTo` to a real USB drive; a real
+  restore drill.
 
 ## Phase 5: Hub dashboard
 
@@ -58,7 +60,11 @@ A Conlon Hub home page (phone and PC): every module's status, MARVIS chat,
 pending approvals, paper account summary. Mostly READ; reuses existing
 endpoints. Makes each later module visible as soon as it lands.
 
-## Phase 6+: Modules (order to be decided by the owner)
+**Partly built:** the PC page at `/hub` covers status, approvals count,
+paper account, backups, health and memory. Still to do: MARVIS chat on the
+hub page, and a phone version (needs a decision on how the phone reaches it).
+
+## Phase 6+: Modules (owner picks the order; memory chosen first 2026-12-22)
 
 Each starts READ-only, then adds ACTIONs behind approval.
 
@@ -70,11 +76,11 @@ Each starts READ-only, then adds ACTIONs behind approval.
 | **Business reporting** | Daily business report (sales, stock, orders) | Drafted emails/tasks for approval | Which systems hold the data (website, wholesale) |
 | **Business websites** | Site status and analytics | Content changes via approval | Hosting and deploy method |
 | **Media / video** | Project and asset tracker | Render jobs; publishing only via approval | Relationship to the separate `conlon-hub` YouTube repo |
-| **Long-term memory** | Decisions and provenance log MARVIS can read | — | Overlap with Serena memories and codebase-memory (see register) |
+| **Long-term memory** | **Built (PR #12).** Notes MARVIS can read and search | **Built:** add a note via approval | Whether to link it with Serena memories |
 
 ## Decisions needed from the owner
 
-1. Order of Phase 6 modules (suggest: the one that saves the most time each week first).
+1. Order of the remaining Phase 6 modules, and each one's data source (memory is done).
 2. Whether the YouTube `conlon-hub` repo ever merges into this hub.
 3. Live trading: stays out of scope unless explicitly decided, after months of paper records.
 4. Hardware facts to verify: system RAM and WSL2 (stated in chats, not yet checked).
