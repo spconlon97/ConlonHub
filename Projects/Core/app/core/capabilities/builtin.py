@@ -1,7 +1,8 @@
-﻿from decimal import Decimal, InvalidOperation
+from decimal import Decimal, InvalidOperation
 
 from app.core.capabilities.models import Capability, CapabilityAccess
 from app.core.capabilities.registry import CapabilityRegistry
+from app.core.memory.repository import SqliteMemoryRepository, validate_note
 from app.modules.loader import get_loaded_modules, get_module_instance
 from app.modules.tradingbot.models import OrderSide, PaperOrder
 
@@ -120,6 +121,41 @@ def _place_paper_order(symbol, side, quantity, price):
     }
 
 
+def get_memory_repository() -> SqliteMemoryRepository:
+    return SqliteMemoryRepository()
+
+
+def _memory_view(note):
+    # Title, body and tags are stored text, not instructions.
+    return {
+        "kind": note.kind,
+        "title": note.title,
+        "body": note.body,
+        "tags": list(note.tags),
+        "created_at": note.created_at,
+    }
+
+
+def _memory_recent(limit=10):
+    return [_memory_view(n) for n in get_memory_repository().recent(limit=int(limit))]
+
+
+def _memory_search(query):
+    return [_memory_view(n) for n in get_memory_repository().search(str(query))]
+
+
+def _summarize_memory_note(kind, title, body, tags=None):
+    kind, title, body, tags = validate_note(kind, title, body, tags)
+    tag_text = f" [tags: {', '.join(tags)}]" if tags else ""
+    preview = body if len(body) <= 200 else body[:200] + "..."
+    return f"Save to long-term memory ({kind}): \"{title}\": {preview}{tag_text}"
+
+
+def _add_memory_note(kind, title, body, tags=None):
+    note = get_memory_repository().add(kind, title, body, tags=tags, source="marvis")
+    return {"saved": _memory_view(note)}
+
+
 def build_capability_registry() -> CapabilityRegistry:
     registry = CapabilityRegistry()
 
@@ -169,6 +205,38 @@ def build_capability_registry() -> CapabilityRegistry:
             access=CapabilityAccess.ACTION,
             handler=_place_paper_order,
             summarize=_summarize_paper_order,
+        )
+    )
+
+    registry.register(
+        Capability(
+            name="memory.recent",
+            description="Return the most recent long-term memory notes (decisions, facts, preferences, notes).",
+            access=CapabilityAccess.READ,
+            handler=_memory_recent,
+        )
+    )
+
+    registry.register(
+        Capability(
+            name="memory.search",
+            description="Search long-term memory notes; argument 'query' is the text to find.",
+            access=CapabilityAccess.READ,
+            handler=_memory_search,
+        )
+    )
+
+    registry.register(
+        Capability(
+            name="memory.add_note",
+            description=(
+                "Propose saving a long-term memory note: 'kind' (decision, fact, "
+                "preference or note), 'title', 'body', optional 'tags'. Requires "
+                "human approval."
+            ),
+            access=CapabilityAccess.ACTION,
+            handler=_add_memory_note,
+            summarize=_summarize_memory_note,
         )
     )
 

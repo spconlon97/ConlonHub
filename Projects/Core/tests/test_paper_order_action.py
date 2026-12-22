@@ -37,13 +37,14 @@ class PaperOrderCapabilityTests(unittest.TestCase):
         self.addCleanup(patcher.stop)
         self.capability = build_capability_registry().get("trading.place_paper_order")
 
-    def test_is_the_only_action_capability(self):
-        actions = [
+    def test_action_capabilities_are_pinned(self):
+        # Every ACTION needs approval; adding one must be a deliberate change here.
+        actions = sorted(
             item.name for item in build_capability_registry().list()
             if item.access == CapabilityAccess.ACTION
-        ]
+        )
 
-        self.assertEqual(actions, ["trading.place_paper_order"])
+        self.assertEqual(actions, ["memory.add_note", "trading.place_paper_order"])
 
     def test_summary_describes_buy_and_sell_as_simulated(self):
         self.assertEqual(

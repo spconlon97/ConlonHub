@@ -161,6 +161,23 @@ def _create_phone_device_tables(connection: sqlite3.Connection) -> None:
     )
 
 
+def _create_memory_notes_table(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS memory_notes (
+            note_id TEXT PRIMARY KEY,
+            kind TEXT NOT NULL,
+            title TEXT NOT NULL,
+            body TEXT NOT NULL,
+            tags TEXT NOT NULL,
+            source TEXT NOT NULL,
+            created_at TEXT NOT NULL,
+            archived_at TEXT
+        )
+        """
+    )
+
+
 def _add_approval_outcome_column(connection: sqlite3.Connection) -> None:
     connection.execute("ALTER TABLE approval_requests ADD COLUMN outcome TEXT")
 
@@ -180,6 +197,7 @@ _MIGRATIONS: dict[str, tuple[tuple[int, str, Migration], ...]] = {
     "phone_devices": (
         (1, "create_phone_device_tables", _create_phone_device_tables),
     ),
+    "memory": ((1, "create_memory_notes_table", _create_memory_notes_table),),
 }
 
 

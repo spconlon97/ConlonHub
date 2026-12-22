@@ -20,6 +20,7 @@ from app.core.approvals.dependency import get_approval_repository
 from app.core.approvals.repository import SqliteApprovalRepository
 from app.core.backup import STATUS_FILE, default_backup_root, default_databases_dir
 from app.core.hub.health import HealthChecker, summarize
+from app.core.memory.repository import SqliteMemoryRepository
 from app.core.registry import get_modules
 from app.modules.loader import get_module_instance
 
@@ -48,6 +49,10 @@ def get_backup_root() -> Path:
 
 def get_health_checker() -> HealthChecker:
     return HealthChecker()
+
+
+def get_hub_memory_repository() -> SqliteMemoryRepository:
+    return SqliteMemoryRepository()
 
 
 router = APIRouter(
@@ -132,6 +137,7 @@ def get_hub_summary(
     approvals: SqliteApprovalRepository = Depends(get_approval_repository),
     backup_root: Path = Depends(get_backup_root),
     checker: HealthChecker = Depends(get_health_checker),
+    memory: SqliteMemoryRepository = Depends(get_hub_memory_repository),
 ):
     modules = [
         {"name": entry["name"], "status": entry["status"], "version": entry["version"]}
@@ -153,6 +159,13 @@ def get_hub_summary(
             "approvals": {"pending": approvals.count_pending()},
             "backup": backup,
             "health": health,
+            "memory": {
+                "count": memory.count(),
+                "recent": [
+                    {"kind": n.kind, "title": n.title, "created_at": n.created_at}
+                    for n in memory.recent(limit=5)
+                ],
+            },
         },
         headers=_NO_STORE,
     )

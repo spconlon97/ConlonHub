@@ -262,6 +262,23 @@ module map, MARVIS status, the paper account and recent paper orders, how many
 actions are waiting for approval, and the last backup. It is read-only,
 refreshes every 15 seconds, and refuses requests from the phone proxy.
 
+## Long-term memory
+
+MARVIS can read notes you keep about decisions, facts and preferences. From
+`Projects\Core`:
+
+```powershell
+.\scripts\memory.ps1                                   # recent notes
+.\scripts\memory.ps1 -Add -Kind decision -Title "Paper only" -Body "No live trading."
+.\scripts\memory.ps1 -Search "backup"
+.\scripts\memory.ps1 -Archive "<note-id>"
+```
+
+You can also ask MARVIS to remember something: it proposes a note and you
+approve it on the phone, like a paper order. Notes are stored in
+`Databases/core_memory.db`, included in backups, and archived rather than
+deleted.
+
 ## Backups
 
 From `Projects\Core`:
