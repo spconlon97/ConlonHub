@@ -141,6 +141,16 @@ class CliTests(unittest.TestCase):
                 cli.main(["--database", str(db), "--series"])
             self.assertEqual(json.loads(out.getvalue())["series"][0]["bars"], 2)
 
+    def test_utf16_mt5_export(self):
+        with TemporaryDirectory() as tmp:
+            csv_path = Path(tmp) / "XAUUSD_Daily.csv"
+            csv_path.write_bytes(MT5.encode("utf-16"))
+            out = io.StringIO()
+            with redirect_stdout(out):
+                code = cli.main(["--database", str(Path(tmp) / "p.db"), "--import", str(csv_path)])
+            self.assertEqual(code, 0, out.getvalue())
+            self.assertEqual(json.loads(out.getvalue())["imported"], 2)
+
     def test_bad_file_reports_error(self):
         with TemporaryDirectory() as tmp:
             csv_path = Path(tmp) / "bad.csv"
