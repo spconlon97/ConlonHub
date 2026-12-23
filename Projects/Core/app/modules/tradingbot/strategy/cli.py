@@ -23,6 +23,14 @@ from app.modules.tradingbot.strategy.xauusd import SYMBOL, backtest, latest_sign
 MAX_FILE_BYTES = 50 * 1024 * 1024
 
 
+def read_export(path: Path) -> str:
+    """Read a CSV export as text; MT5 can save UTF-16, most tools UTF-8."""
+    data = path.read_bytes()
+    if data.startswith((b"\xff\xfe", b"\xfe\xff")):
+        return data.decode("utf-16")
+    return data.decode("utf-8-sig")
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(description="XAU/USD paper strategy.")
     action = parser.add_mutually_exclusive_group(required=True)
@@ -43,7 +51,7 @@ def main(argv=None) -> int:
                 raise PriceImportError(f"File not found: {path}")
             if path.stat().st_size > MAX_FILE_BYTES:
                 raise PriceImportError("File is larger than 50 MB.")
-            text = path.read_text(encoding="utf-8-sig", errors="strict")
+            text = read_export(path)
             result = repo.import_bars(args.symbol, args.timeframe, parse_bars_csv(text))
         elif args.series:
             result = {"series": repo.series()}
