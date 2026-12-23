@@ -19,6 +19,8 @@ class BuiltinCapabilityTests(unittest.TestCase):
             "trading.place_paper_order",
             "memory.recent",
             "memory.search",
+            "strategy.xauusd_signal",
+            "strategy.xauusd_backtest",
             "memory.add_note",
         }
 

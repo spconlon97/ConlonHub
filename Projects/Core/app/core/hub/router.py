@@ -21,6 +21,9 @@ from app.core.approvals.repository import SqliteApprovalRepository
 from app.core.backup import STATUS_FILE, default_backup_root, default_databases_dir
 from app.core.hub.health import HealthChecker, summarize
 from app.core.memory.repository import SqliteMemoryRepository
+from app.core.capabilities.builtin import choose_xau_timeframe
+from app.modules.tradingbot.strategy.prices import SqlitePriceRepository
+from app.modules.tradingbot.strategy.xauusd import SYMBOL as XAU_SYMBOL, backtest, latest_signal
 from app.core.registry import get_modules
 from app.modules.loader import get_module_instance
 
@@ -53,6 +56,46 @@ def get_health_checker() -> HealthChecker:
 
 def get_hub_memory_repository() -> SqliteMemoryRepository:
     return SqliteMemoryRepository()
+
+
+def get_hub_price_repository() -> SqlitePriceRepository:
+    return SqlitePriceRepository()
+
+
+_CURVE_POINTS = 200
+_strategy_cache: dict = {}
+
+
+def _downsample(points: list, limit: int = _CURVE_POINTS) -> list:
+    if len(points) <= limit:
+        return points
+    step = (len(points) - 1) / (limit - 1)
+    return [points[round(i * step)] for i in range(limit)]
+
+
+def _strategy(prices: SqlitePriceRepository):
+    timeframe = choose_xau_timeframe(prices)
+    if timeframe is None:
+        return {"status": "no-prices"}
+    series = next(
+        s for s in prices.series() if s["symbol"] == XAU_SYMBOL and s["timeframe"] == timeframe
+    )
+    key = (str(prices.database_path), timeframe, series["bars"], series["last"])
+    if key not in _strategy_cache:
+        bars = prices.bars(XAU_SYMBOL, timeframe)
+        report = backtest(bars, recent=5)
+        report["equity_curve"] = _downsample(report["equity_curve"])
+        _strategy_cache.clear()
+        _strategy_cache[key] = {
+            "status": "ok",
+            "symbol": XAU_SYMBOL,
+            "timeframe": timeframe,
+            "first": series["first"],
+            "last": series["last"],
+            "signal": latest_signal(bars),
+            "backtest": report,
+        }
+    return _strategy_cache[key]
 
 
 router = APIRouter(
@@ -138,6 +181,7 @@ def get_hub_summary(
     backup_root: Path = Depends(get_backup_root),
     checker: HealthChecker = Depends(get_health_checker),
     memory: SqliteMemoryRepository = Depends(get_hub_memory_repository),
+    prices: SqlitePriceRepository = Depends(get_hub_price_repository),
 ):
     modules = [
         {"name": entry["name"], "status": entry["status"], "version": entry["version"]}
@@ -159,6 +203,7 @@ def get_hub_summary(
             "approvals": {"pending": approvals.count_pending()},
             "backup": backup,
             "health": health,
+            "strategy": _strategy(prices),
             "memory": {
                 "count": memory.count(),
                 "recent": [

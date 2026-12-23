@@ -71,6 +71,12 @@
     ul.notes li { display: grid; gap: 2px; padding: 8px 10px; border-radius: 10px; background: rgba(255, 255, 255, .04); }
     ul.notes .kind { color: var(--cyan); font-size: 13px; }
     .wide { margin-top: 18px; }
+    .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 12px; margin: 14px 0; }
+    .metric b { display: block; font-size: 26px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; }
+    .metric span { color: var(--muted); font-size: 13px; }
+    #curve { width: 100%; height: 180px; display: block; }
+    .sigrow { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; }
+    .sig { font-size: 22px; font-weight: 700; }
     footer { color: var(--muted); font-size: 13px; margin-top: 22px; }
     @media (prefers-reduced-motion: no-preference) { .bar i { transition: width .5s ease; } }
   </style>
@@ -112,6 +118,26 @@
         </section>
       </div>
     </div>
+
+    <section class="wide" aria-labelledby="xau-title" id="xau">
+      <h2 id="xau-title">XAU/USD paper strategy</h2>
+      <div class="sigrow">
+        <span class="pill idle" id="xau-pill">Checking</span>
+        <span class="sub" id="xau-detail"></span>
+      </div>
+      <div id="xau-body" hidden>
+        <div class="metrics">
+          <div class="metric"><b id="m-return">—</b><span>Backtest return</span></div>
+          <div class="metric"><b id="m-win">—</b><span>Win rate</span></div>
+          <div class="metric"><b id="m-trades">—</b><span>Trades</span></div>
+          <div class="metric"><b id="m-dd">—</b><span>Worst drawdown</span></div>
+          <div class="metric"><b id="m-pf">—</b><span>Profit factor</span></div>
+        </div>
+        <svg id="curve" role="img" aria-label="Backtest equity curve"></svg>
+        <p class="sub" id="xau-rules">20/50-day moving-average crossover, long only, stop 2×ATR, target 3×ATR, 1% risk per trade, 0.30 cost per ounce. Simulation on prices you imported; paper orders still need your approval.</p>
+      </div>
+      <p class="sub" id="xau-empty" hidden>No XAU/USD prices yet. Export daily bars as CSV from your charting or broker platform, then run <code>.\scripts\xau.ps1 -Import "path\to\file.csv"</code> in <code>Projects\Core</code>.</p>
+    </section>
 
     <div class="lower">
       <section aria-labelledby="orders-title">
@@ -306,6 +332,7 @@
         'model-missing': ['bad', 'Model not installed'],
         unreachable: ['bad', 'Ollama not answering'],
         'not-used': ['idle', 'Cloud model in use'],
+        'not-configured': ['bad', 'No AI provider configured'],
         'not-checked': ['idle', 'Model server not checked'],
       }[ms.status] || ['idle', 'Model server unknown'];
       $('model-pill').className = 'pill ' + modelText[0];
@@ -339,6 +366,65 @@
       }
     }
 
+    let lastCurve = [];
+    function drawCurve() {
+      const el = $('curve');
+      el.replaceChildren();
+      const pts = lastCurve;
+      const w = el.clientWidth || 600, h = 180, pad = 6;
+      el.setAttribute('viewBox', '0 0 ' + w + ' ' + h);
+      if (pts.length < 2) return;
+      const ys = pts.map((p) => p.equity);
+      const min = Math.min(...ys, 10000), max = Math.max(...ys, 10000);
+      const span = max - min || 1;
+      const x = (i) => pad + (i / (pts.length - 1)) * (w - 2 * pad);
+      const y = (v) => h - pad - ((v - min) / span) * (h - 2 * pad - 14);
+      el.append(svg('line', { x1: pad, x2: w - pad, y1: y(10000), y2: y(10000), stroke: '#5a6f84', 'stroke-dasharray': '4 5' }));
+      el.append(svg('text', { x: pad, y: y(10000) - 5, fill: '#9db4c8', 'font-size': 12 }, 'start 10,000'));
+      const d = pts.map((p, i) => (i ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(p.equity).toFixed(1)).join(' ');
+      const up = ys[ys.length - 1] >= 10000;
+      el.append(svg('path', { d, fill: 'none', stroke: up ? '#5ee0a0' : '#ff7a6b', 'stroke-width': 2.5, 'stroke-linejoin': 'round' }));
+      el.append(svg('text', { x: w - pad, y: 14, 'text-anchor': 'end', fill: '#edf6ff', 'font-size': 13 }, money(ys[ys.length - 1])));
+    }
+    const curveObserver = new ResizeObserver(drawCurve);
+    curveObserver.observe($('curve'));
+
+    function renderStrategy(st) {
+      if (!st) return;
+      const pill = $('xau-pill');
+      if (st.status !== 'ok') {
+        pill.className = 'pill idle'; pill.textContent = 'No prices yet';
+        $('xau-detail').textContent = '';
+        $('xau-body').hidden = true; $('xau-empty').hidden = false;
+        return;
+      }
+      $('xau-empty').hidden = true; $('xau-body').hidden = false;
+      const sig = st.signal;
+      const names = {
+        buy: ['ok', 'Buy signal'], exit: ['warn', 'Exit signal'], 'hold-long': ['ok', 'Trend up: holding'],
+        'stay-out': ['idle', 'Trend down: stay out'], 'not-enough-data': ['idle', 'Not enough data'],
+      };
+      const [t, text] = names[sig.signal] || ['idle', sig.signal];
+      pill.className = 'pill ' + t; pill.textContent = text;
+      const daily = st.timeframe === 'D1' || st.timeframe === 'W1';
+      const at = (iso) => daily ? new Date(iso).toLocaleDateString(undefined, { dateStyle: 'medium', timeZone: 'UTC' }) : when(iso);
+      let detail = st.timeframe + ' bars, ' + at(st.first) + ' to ' + at(st.last);
+      if (sig.close) detail += '. Last close ' + money(sig.close);
+      if (sig.signal === 'buy' && sig.stop) detail += ', stop ' + money(sig.stop) + ', target ' + money(sig.target) + '. Ask MARVIS to propose the paper order.';
+      if (sig.signal === 'not-enough-data') detail += '. Needs ' + sig.bars_needed + ' bars.';
+      $('xau-detail').textContent = detail;
+      const b = st.backtest;
+      const pct = (v) => (v === null || v === undefined) ? '—' : (v > 0 ? '+' : '') + v + '%';
+      $('m-return').textContent = pct(b.total_return_pct);
+      $('m-return').className = b.total_return_pct > 0 ? 'ok' : b.total_return_pct < 0 ? 'bad' : '';
+      $('m-win').textContent = b.win_rate_pct === null ? '—' : b.win_rate_pct + '%';
+      $('m-trades').textContent = String(b.trades);
+      $('m-dd').textContent = b.max_drawdown_pct ? '−' + b.max_drawdown_pct + '%' : '0%';
+      $('m-pf').textContent = b.profit_factor === null ? '—' : String(b.profit_factor);
+      lastCurve = b.equity_curve || [];
+      drawCurve();
+    }
+
     async function refresh() {
       try {
         const response = await fetch('/hub/api/summary', { headers: { Accept: 'application/json' }, cache: 'no-store' });
@@ -347,6 +433,7 @@
         render(data);
         renderHealth(data.health);
         renderMemory(data.memory);
+        renderStrategy(data.strategy);
       } catch (error) {
         const box = $('error');
         box.textContent = 'Could not reach Conlon Hub. Is MARVIS running? (' + error.message + ')';

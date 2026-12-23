@@ -5,6 +5,8 @@ from app.core.capabilities.registry import CapabilityRegistry
 from app.core.memory.repository import SqliteMemoryRepository, validate_note
 from app.modules.loader import get_loaded_modules, get_module_instance
 from app.modules.tradingbot.models import OrderSide, PaperOrder
+from app.modules.tradingbot.strategy.prices import SqlitePriceRepository
+from app.modules.tradingbot.strategy.xauusd import SYMBOL as XAU_SYMBOL, backtest, latest_signal
 
 
 def _system_modules():
@@ -156,6 +158,50 @@ def _add_memory_note(kind, title, body, tags=None):
     return {"saved": _memory_view(note)}
 
 
+def get_price_repository() -> SqlitePriceRepository:
+    return SqlitePriceRepository()
+
+
+def choose_xau_timeframe(repository) -> str | None:
+    """Prefer daily bars; otherwise the XAU-USD series with the most bars."""
+    series = [s for s in repository.series() if s["symbol"] == XAU_SYMBOL]
+    if not series:
+        return None
+    for entry in series:
+        if entry["timeframe"] == "D1":
+            return "D1"
+    return max(series, key=lambda s: s["bars"])["timeframe"]
+
+
+def _xau_bars():
+    repository = get_price_repository()
+    timeframe = choose_xau_timeframe(repository)
+    if timeframe is None:
+        return None, []
+    return timeframe, repository.bars(XAU_SYMBOL, timeframe)
+
+
+def _xau_signal():
+    timeframe, bars = _xau_bars()
+    if timeframe is None:
+        return {"signal": "no-prices", "note": "No XAU-USD prices imported yet."}
+    return {
+        "symbol": XAU_SYMBOL,
+        "timeframe": timeframe,
+        "simulated": True,
+        **latest_signal(bars),
+    }
+
+
+def _xau_backtest():
+    timeframe, bars = _xau_bars()
+    if timeframe is None:
+        return {"status": "no-prices", "note": "No XAU-USD prices imported yet."}
+    report = backtest(bars, recent=5)
+    report.pop("equity_curve")
+    return {"symbol": XAU_SYMBOL, "timeframe": timeframe, "simulated": True, **report}
+
+
 def build_capability_registry() -> CapabilityRegistry:
     registry = CapabilityRegistry()
 
@@ -205,6 +251,31 @@ def build_capability_registry() -> CapabilityRegistry:
             access=CapabilityAccess.ACTION,
             handler=_place_paper_order,
             summarize=_summarize_paper_order,
+        )
+    )
+
+    registry.register(
+        Capability(
+            name="strategy.xauusd_signal",
+            description=(
+                "Return the XAU/USD paper strategy's latest signal (buy, exit, "
+                "hold-long or stay-out) from owner-imported prices. Simulation "
+                "only; a paper order still needs approval."
+            ),
+            access=CapabilityAccess.READ,
+            handler=_xau_signal,
+        )
+    )
+
+    registry.register(
+        Capability(
+            name="strategy.xauusd_backtest",
+            description=(
+                "Return the XAU/USD paper strategy's backtest results (trades, "
+                "win rate, return, drawdown) on owner-imported prices."
+            ),
+            access=CapabilityAccess.READ,
+            handler=_xau_backtest,
         )
     )
 
