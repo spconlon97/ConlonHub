@@ -69,8 +69,17 @@ class ModelServerTests(unittest.TestCase):
     def test_other_providers_are_not_probed(self):
         class OpenAI:
             provider_name = "openai"
-        self.assertEqual(HealthChecker(opener=failing_opener).model_server(OpenAI()), {"status": "not-used"})
-        self.assertEqual(HealthChecker(opener=failing_opener).model_server(None), {"status": "not-used"})
+
+        class Unconfigured:
+            provider_name = "unconfigured"
+        checker = HealthChecker(opener=failing_opener)
+        self.assertEqual(checker.model_server(OpenAI()), {"status": "not-used"})
+        self.assertEqual(checker.model_server(Unconfigured()), {"status": "not-configured"})
+        self.assertEqual(checker.model_server(None), {"status": "not-configured"})
+
+    def test_unconfigured_is_an_issue(self):
+        result = summarize({"status": "not-configured"}, {"status": "ok", "free_gb": 9, "total_gb": 9}, {"status": "ok", "hours": 1})
+        self.assertIn("No AI provider is configured for MARVIS.", result["issues"])
 
 
 class DiskTests(unittest.TestCase):

@@ -32,8 +32,11 @@ class HealthChecker:
         self._clock = clock or (lambda: datetime.now().astimezone())
 
     def model_server(self, provider) -> dict:
-        if getattr(provider, "provider_name", None) != "ollama":
+        name = getattr(provider, "provider_name", None)
+        if name == "openai":
             return {"status": "not-used"}
+        if name != "ollama":
+            return {"status": "not-configured"}
         url = _tags_url(getattr(provider, "endpoint", "") or "")
         if url is None:
             return {"status": "not-checked"}
@@ -80,7 +83,9 @@ class HealthChecker:
 
 def summarize(model_server: dict, disk: dict, backup_age: dict) -> dict:
     issues = []
-    if model_server["status"] == "unreachable":
+    if model_server["status"] == "not-configured":
+        issues.append("No AI provider is configured for MARVIS.")
+    elif model_server["status"] == "unreachable":
         issues.append("The local model server (Ollama) is not answering.")
     elif model_server["status"] == "model-missing":
         issues.append(f"Ollama is running but {model_server['model']} is not installed.")

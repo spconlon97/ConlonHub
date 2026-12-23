@@ -13,6 +13,7 @@ from app.core.approvals.repository import SqliteApprovalRepository
 from app.core.hub import router as hub_router
 from app.core.hub.health import HealthChecker
 from app.core.memory.repository import SqliteMemoryRepository
+from app.modules.tradingbot.strategy.prices import SqlitePriceRepository
 from app.main import app
 from app.modules import loader
 from app.modules.tradingbot.models import OrderSide
@@ -92,6 +93,7 @@ class HubTestCase(unittest.TestCase):
         self.backup_root = root / "backups"
         self.approvals = SqliteApprovalRepository(root / "approvals.db")
         self.memory = SqliteMemoryRepository(root / "memory.db")
+        self.prices = SqlitePriceRepository(root / "prices.db")
 
         self._loaded = dict(loader.loaded_modules)
         self._instances = dict(loader.module_instances)
@@ -105,6 +107,7 @@ class HubTestCase(unittest.TestCase):
         app.dependency_overrides[get_approval_repository] = lambda: self.approvals
         app.dependency_overrides[hub_router.get_backup_root] = lambda: self.backup_root
         app.dependency_overrides[hub_router.get_hub_memory_repository] = lambda: self.memory
+        app.dependency_overrides[hub_router.get_hub_price_repository] = lambda: self.prices
         app.dependency_overrides[hub_router.get_health_checker] = lambda: HealthChecker(
             opener=_no_network,
             disk_usage=lambda _path: _Usage(total=500 * 1024**3, used=0, free=200 * 1024**3),
@@ -241,7 +244,7 @@ class HubSummaryTests(HubTestCase):
 
     def test_health_is_included(self):
         health = self.summary()["health"]
-        self.assertEqual(health["model_server"], {"status": "not-used"})
+        self.assertEqual(health["model_server"], {"status": "not-configured"})
         self.assertEqual(health["disk"]["status"], "ok")
         self.assertEqual(health["status"], "attention")
         self.assertIn("No backup has been taken yet.", health["issues"])
@@ -253,6 +256,19 @@ class HubSummaryTests(HubTestCase):
         self.assertEqual(data["memory"]["count"], 1)
         self.assertEqual(data["memory"]["recent"][0]["title"], "Paper only")
         self.assertNotIn("private body text", json.dumps(data))
+
+    def test_strategy_without_prices(self):
+        self.assertEqual(self.summary()["strategy"], {"status": "no-prices"})
+
+    def test_strategy_with_synthetic_prices(self):
+        from tests.test_xau_capabilities import synthetic_bars
+        self.prices.import_bars("XAU-USD", "D1", synthetic_bars(400))
+        strategy = self.summary()["strategy"]
+        self.assertEqual(strategy["status"], "ok")
+        self.assertEqual(strategy["timeframe"], "D1")
+        self.assertIn(strategy["signal"]["signal"], {"buy", "exit", "hold-long", "stay-out"})
+        self.assertEqual(len(strategy["backtest"]["equity_curve"]), 200)
+        self.assertEqual(strategy["backtest"]["bars"], 400)
 
     def test_summary_has_a_timestamp(self):
         self.assertIn("generated_at", self.summary())

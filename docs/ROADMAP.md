@@ -41,8 +41,9 @@ private Tailscale network.
 | Phone pairing | Phase 4A (PR #9): `/phone/api/*` needs the identity header **and** a paired-device cookie; S24 paired 2026-11-15 |
 | Backups | Phase 4B (PR #10): daily 03:00 verified local backups of every database, tested restore, `-CopyTo` USB. First backup 2026-12-22 |
 | Hub page | `http://127.0.0.1:8000/hub` on the PC (PRs #10, #11): module map, MARVIS, paper account, approvals waiting, backups, health checks (Ollama, disk, backup age), memory. Read-only, PC only |
+| XAU/USD paper strategy | Phase 6 (PR #14): CSV price import, signal and backtest, hub panel with equity curve, MARVIS READ capabilities |
 | Long-term memory | First Phase 6 module (PR #12): notes MARVIS reads (`memory.recent`, `memory.search`); new notes only via approval (`memory.add_note`) |
-| Tests | 537 `unittest` tests; real databases untouched by the suite |
+| Tests | 575 `unittest` tests; real databases untouched by the suite |
 
 ## Phase 4: Harden the foundation — done 2026-12-22
 
@@ -70,7 +71,7 @@ Each starts READ-only, then adds ACTIONs behind approval.
 
 | Module | First READ slice | Later ACTIONs | Open questions |
 |---|---|---|---|
-| **Trading (XAU/USD strategy)** | Strategy signals and backtests on stored/simulated prices | Paper orders from signals (via approval) | Data source for prices; whether live trading is ever in scope (currently **no**) |
+| **Trading (XAU/USD strategy)** | **Built:** signals and backtest on owner-imported CSV prices (MA crossover, ATR exits) | Paper orders from signals via the existing approval card | Owner to import real XAU/USD CSV; strategy rules are a starting point to tune. Live trading stays **no** |
 | **Home: energy** | Read meter/tariff data, daily usage summary | Scheduling devices | Which devices and integrations exist |
 | **Home: CCTV & family dashboard** | Camera status, events list | Alerts, arming | Privacy rules, retention, which cameras |
 | **Business reporting** | Daily business report (sales, stock, orders) | Drafted emails/tasks for approval | Which systems hold the data (website, wholesale) |

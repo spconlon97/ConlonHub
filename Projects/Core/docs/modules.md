@@ -115,6 +115,28 @@ All database paths are relative to the repository root (`Databases/`), not
   space on the data drive (warns under 5 GB), backup age (warns over 36 h).
   Problems appear as plain sentences at the top of the page. [code][test]
 
+## XAU/USD paper strategy (`app/modules/tradingbot/strategy/`) — Phase 6
+
+- **Purpose:** trend-following signals and a backtest for gold on prices the
+  owner exports as CSV. Simulation only; it never places orders. [code][test]
+- **Prices:** `prices.py` parses TradingView, MT5 (tab, `<DATE>`/`<TIME>`) and
+  plain Date/Time/Open/High/Low/Close CSVs (comma, tab or semicolon; ISO,
+  `YYYY.MM.DD` or unix times; zone-less times are UTC). Rejects bad rows with
+  the line number. Stored in `Databases/market_prices.db` (component
+  `market_prices`), re-import replaces matching bars. No network imports in
+  the package (tested). [code][test]
+- **Strategy (`xauusd.py`):** long only. Buy when the 20-bar SMA crosses above
+  the 50-bar SMA, exit when it crosses below; fills at the next bar's open;
+  stop 2×ATR(14), target 3×ATR; stop assumed first if a bar hits both; gaps
+  fill at the open; 1% equity risk per trade capped by cash; 0.30 cost per
+  unit each way. All parameters in `StrategyConfig`. [code][test]
+- **MARVIS:** READ `strategy.xauusd_signal`, `strategy.xauusd_backtest`. A
+  paper order from a signal still goes through `trading.place_paper_order`
+  and its approval card. [code][test]
+- **Owner tools:** `scripts\xau.ps1` (`-Import file.csv [-Timeframe D1]`,
+  `-Signal`, `-Backtest`, default lists series). Hub page shows the signal,
+  backtest figures and an equity curve. [code][test]
+
 ## Long-term memory (`app/core/memory/`) — Phase 6, first module
 
 - **Purpose:** decisions, facts, preferences and notes MARVIS can read.

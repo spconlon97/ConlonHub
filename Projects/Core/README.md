@@ -262,6 +262,25 @@ module map, MARVIS status, the paper account and recent paper orders, how many
 actions are waiting for approval, and the last backup. It is read-only,
 refreshes every 15 seconds, and refuses requests from the phone proxy.
 
+## XAU/USD paper strategy
+
+A simple, testable gold strategy that runs only on prices you export
+yourself; nothing is fetched from the internet and nothing is traded. Export
+daily XAU/USD bars as CSV from your charting or broker platform (TradingView
+and MT5 exports both work), then from `Projects\Core`:
+
+```powershell
+.\scripts\xau.ps1 -Import "C:\path\to\XAUUSD_D1.csv" -Timeframe D1
+.\scripts\xau.ps1 -Signal
+.\scripts\xau.ps1 -Backtest
+```
+
+Rules: buy when the 20-day average crosses above the 50-day, exit when it
+crosses back, stop 2×ATR, target 3×ATR, 1% risk per trade. The hub page shows
+the latest signal, the backtest and its equity curve. MARVIS can read both;
+to act on a signal, ask MARVIS for the paper order and approve it on the
+phone. Past backtest results do not predict future returns.
+
 ## Long-term memory
 
 MARVIS can read notes you keep about decisions, facts and preferences. From

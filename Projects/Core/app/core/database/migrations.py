@@ -178,6 +178,23 @@ def _create_memory_notes_table(connection: sqlite3.Connection) -> None:
     )
 
 
+def _create_price_bars_table(connection: sqlite3.Connection) -> None:
+    connection.execute(
+        """
+        CREATE TABLE IF NOT EXISTS price_bars (
+            symbol TEXT NOT NULL,
+            timeframe TEXT NOT NULL,
+            time TEXT NOT NULL,
+            open TEXT NOT NULL,
+            high TEXT NOT NULL,
+            low TEXT NOT NULL,
+            close TEXT NOT NULL,
+            PRIMARY KEY (symbol, timeframe, time)
+        )
+        """
+    )
+
+
 def _add_approval_outcome_column(connection: sqlite3.Connection) -> None:
     connection.execute("ALTER TABLE approval_requests ADD COLUMN outcome TEXT")
 
@@ -198,6 +215,7 @@ _MIGRATIONS: dict[str, tuple[tuple[int, str, Migration], ...]] = {
         (1, "create_phone_device_tables", _create_phone_device_tables),
     ),
     "memory": ((1, "create_memory_notes_table", _create_memory_notes_table),),
+    "market_prices": ((1, "create_price_bars_table", _create_price_bars_table),),
 }
 
 
